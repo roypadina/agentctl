@@ -126,11 +126,21 @@ describe('userPromptContext', () => {
   });
 
   it('asks for a /rename from the second prompt on', () => {
-    const { out, renamed } = run({ registry: reg(), bump: () => 2 });
+    const { out, renamed } = run({ registry: reg(), bump: () => 2, env: {} });
     expect(out).toContain('agentctl name "<name>"');
     expect(out).toContain('Rename: **/rename <name>**');
+    expect(out).not.toContain('ghostex');
     expect(out.trimEnd().split('\n')).toHaveLength(1);
     expect(renamed).toEqual([]);
+  });
+
+  it('inside Ghostex has the model rename itself first, asking only as fallback', () => {
+    const { out } = run({ registry: reg(), bump: () => 2, env: { GHOSTEX_GLOBAL_SESSION_REF: 'S1:P1:G1' } });
+    expect(out).toContain('ghostex rename-command "$GHOSTEX_GLOBAL_SESSION_REF" "<name>" && agentctl name "<name>"');
+    expect(out).toContain('FIRST tool call');
+    expect(out).toContain('Renamed: **<name>**');
+    expect(out).toContain('If the command fails, run `agentctl name "<name>"`');
+    expect(out.trimEnd().split('\n')).toHaveLength(1);
   });
 
   it('says nothing and counts nothing once the user has renamed it', () => {

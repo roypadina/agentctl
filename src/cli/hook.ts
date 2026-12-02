@@ -19,6 +19,7 @@ export interface HookDeps {
   registry?: (id: string) => RegistryEntry | null;
   setName?: (id: string, name: string) => void;
   bump?: (id: string) => number;
+  env?: Record<string, string | undefined>;
 }
 
 /** Claude Code tracks a human `/rename` for this session, so the prompt hook owns naming. */
@@ -114,7 +115,8 @@ export function sessionStartContext(raw: string, deps: HookDeps = {}): string {
 
 /**
  * Context injected at UserPromptSubmit: until the user gives this session a human `/rename` name
- * (other sessions can only @-address those), ask the model to propose one. Silent — zero tokens —
+ * (other sessions can only @-address those), ask the model to propose one (inside Ghostex, to apply
+ * it itself). Silent — zero tokens —
  * once named, and on the first prompt, which rarely makes the task clear. Once named, the Agentctl
  * name follows the `/rename` name, so there is one name everywhere.
  */
@@ -131,11 +133,20 @@ export function userPromptContext(raw: string, deps: HookDeps = {}): string {
     return '';
   }
   if ((deps.bump ?? ((i: string) => bumpPromptCount(i)))(id) < 2) return '';
-  return (
-    'This session has no human name yet, so other sessions cannot @-address it. Propose ONE short' +
+  const pick =
+    'This session has no human name yet, so other sessions cannot @-address it. Pick ONE short' +
     ' kebab-case name from the subject plus a Jira key / PR number / role (e.g. RD-14189-linear-history,' +
-    ' pr-412-review; keep your earlier pick unless the task changed), run `agentctl name "<name>"`, and end' +
-    ' your reply with `Rename: **/rename <name>**` on its own line.\n'
+    ' pr-412-review; keep your earlier pick unless the task changed)';
+  const ask = 'run `agentctl name "<name>"`, and end your reply with `Rename: **/rename <name>**` on its own line.\n';
+  // Inside Ghostex the agent can type its own /rename: `rename-command` waits out open dialogs, but
+  // its Ctrl+U clear wipes a half-typed draft, so it goes first in the turn while the box is empty.
+  if (!(deps.env ?? process.env).GHOSTEX_GLOBAL_SESSION_REF) return `${pick}, ${ask}`;
+  return (
+    `${pick}. As your FIRST tool call this turn, rename this session yourself (do not ask the user):` +
+    ' `ghostex rename-command "$GHOSTEX_GLOBAL_SESSION_REF" "<name>" && agentctl name "<name>"` sets Claude' +
+    ' Code\'s /rename, the Ghostex sidebar title and the Agentctl name. Then put `Renamed: **<name>**` on its' +
+    ' own line in your reply. If the command' +
+    ` fails, ${ask}`
   );
 }
 
@@ -168,7 +179,7 @@ export function registerHookCommands(program: Command) {
 
   hook
     .command('user-prompt-submit')
-    .description('print UserPromptSubmit context: ask for a /rename until the session has a human name')
+    .description('print UserPromptSubmit context: ask for a /rename until the session has a human name (inside Ghostex, tell Claude to apply it itself)')
     .action(async () => {
       try {
         process.stdout.write(userPromptContext(await readStdin()));

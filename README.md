@@ -212,7 +212,9 @@ The [`agentctl-sessions` plugin](https://github.com/roypadina/padina-claude-code
   resumed session knows what it is and what is overdue.
 - **A `UserPromptSubmit` hook** (0.14.0+) for the name other sessions can address: until you `/rename`
   the session, Claude proposes a short name from your second prompt on and ends each reply with
-  `Rename: /rename <name>`. Once you rename it the hook goes silent and the Agentctl name follows.
+  `Rename: /rename <name>`. Inside [Ghostex](https://ghostex.dev) (0.15.0+) Claude renames the session
+  itself instead, with `ghostex rename-command`: the real `/rename`, the sidebar title and the Agentctl
+  name in one step. Once it is renamed the hook goes silent and the Agentctl name follows.
 - **A skill** that teaches Claude to do it unprompted — name the session once the task is clear, label it
   with the issue key from your branch — and to drive every command when you just ask in plain words
   ("mark this done", "remind me in 2h", "what do I need to get back to?"). If `agentctl` isn't installed
