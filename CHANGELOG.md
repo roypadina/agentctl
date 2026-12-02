@@ -3,6 +3,12 @@
 All notable changes to Agentctl are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [0.15.0] — 2026-12-02
+
+### Changed
+
+- Inside Ghostex, the `UserPromptSubmit` hook (agentctl-sessions plugin) no longer asks you to `/rename` the session: Claude picks the name and applies it itself as its first step of the turn, with `ghostex rename-command` (the real `/rename`, so other sessions can address it, plus the Ghostex sidebar title) and `agentctl name`. Ghostex waits for any open dialog to close, but clears a half-typed message in the input box. Outside Ghostex, or if the command fails, the hook still asks as before.
+
 ## [0.14.2] — 2026-11-27
 
 ### Fixed
