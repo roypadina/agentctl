@@ -21,7 +21,8 @@ function runCli(args: string[]) {
 beforeAll(() => { xdg = mkdtempSync(join(tmpdir(), 'agentctl-annotate-cli-')); });
 afterAll(() => { rmSync(xdg, { recursive: true, force: true }); });
 
-describe('annotation commands', () => {
+// Each test spawns the CLI several times via npx tsx; the 5 s default is too tight on CI runners.
+describe('annotation commands', { timeout: 30_000 }, () => {
   it('names, notes, flags and reminds a session by id, and lists it back', () => {
     expect(runCli(['name', '-s', ID, 'billing', 'spike']).status).toBe(0);
     expect(runCli(['note', '-s', ID, 'waiting', 'on', 'review']).status).toBe(0);
