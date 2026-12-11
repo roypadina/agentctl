@@ -1,4 +1,8 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { bumpPromptCount } from '../../src/core/liveState.js';
 import { parseSessionId, sessionStartContext, userPromptContext } from '../../src/cli/hook.js';
 import type { Annotation, RegistryEntry } from '../../src/core/types.js';
 
@@ -73,6 +77,8 @@ describe('sessionStartContext', () => {
   it('leaves naming to the prompt hook when Claude Code tracks /rename', () => {
     const registry = (): RegistryEntry => ({ kind: 'interactive', nameSource: 'derived', name: 'agentctl-44' });
     expect(sessionStartContext(payload, { ...none, registry })).not.toContain('has no Agentctl name');
+    const early = (): RegistryEntry => ({ kind: 'interactive' });
+    expect(sessionStartContext(payload, { ...none, registry: early })).not.toContain('has no Agentctl name');
   });
 
   it('always ends with the tool list so the model knows the commands', () => {
@@ -143,15 +149,36 @@ describe('userPromptContext', () => {
     expect(out.trimEnd().split('\n')).toHaveLength(1);
   });
 
-  it('says nothing and counts nothing once the user has renamed it', () => {
-    let bumped = false;
+  it('says nothing once the user has renamed it', () => {
     const { out } = run({
       registry: reg({ nameSource: 'user', name: 'pr-412-review' }),
       annotation: () => ann({ name: 'pr-412-review' }),
-      bump: () => { bumped = true; return 5; },
+      bump: () => 5,
     });
     expect(out).toBe('');
-    expect(bumped).toBe(false);
+  });
+
+  it('counts prompts before Claude Code sets nameSource, and asks from the second', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agentctl-prompts-'));
+    const bump = (i: string) => bumpPromptCount(i, dir);
+    // The registry gets nameSource only around prompt 5 (seen with Claude Code 2.1.x).
+    const outs = [1, 2, 3, 4, 5].map(n =>
+      run({ registry: reg(n < 5 ? { nameSource: undefined } : {}), bump, env: {} }).out);
+    expect(outs[0]).toBe('');
+    expect(outs.slice(1).every(o => o.includes('agentctl name "<name>"'))).toBe(true);
+    expect(bumpPromptCount(ID, dir)).toBe(6);
+  });
+
+  it('treats a colliding chosen name as named: silent, and synced', () => {
+    const { out, renamed } = run({ registry: reg({ nameSource: 'collision', name: 'pr-412-review' }), bump: () => 5 });
+    expect(out).toBe('');
+    expect(renamed).toEqual([[ID, 'pr-412-review']]);
+  });
+
+  it('treats Claude Code\'s own auto title as no name: asks, and never copies it', () => {
+    const { out, renamed } = run({ registry: reg({ nameSource: 'auto', name: 'Task management tool' }), bump: () => 2, env: {} });
+    expect(out).toContain('agentctl name "<name>"');
+    expect(renamed).toEqual([]);
   });
 
   it('syncs the Agentctl name to the /rename name, only when it differs', () => {
@@ -164,7 +191,6 @@ describe('userPromptContext', () => {
   it('exits silently without a registry entry, for non-interactive sessions, or on junk input', () => {
     expect(run({ registry: () => null, bump: () => 9 }).out).toBe('');
     expect(run({ registry: reg({ kind: 'sdk-cli' }), bump: () => 9 }).out).toBe('');
-    expect(run({ registry: reg({ nameSource: undefined }), bump: () => 9 }).out).toBe('');
     expect(userPromptContext('not json', { registry: reg(), bump: () => 9 })).toBe('');
     expect(userPromptContext(JSON.stringify({ session_id: '../etc' }), { registry: reg(), bump: () => 9 })).toBe('');
   });
