@@ -3,6 +3,12 @@
 All notable changes to Agentctl are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [0.15.1] — 2026-12-11
+
+### Fixed
+
+- The `UserPromptSubmit` hook (agentctl-sessions plugin) now asks an unnamed session to `/rename` (inside Ghostex: renames it itself) from its second prompt, as intended. It used to start counting prompts only once Claude Code had recorded a name source for the session, which can take several prompts, so the ask came late or never. Claude Code's own automatic session title (`auto`) is no longer mistaken for a name you chose, and is no longer copied into Agentctl as the session name.
+
 ## [0.15.0] — 2026-12-02
 
 ### Changed

@@ -124,15 +124,19 @@ export function userPromptContext(raw: string, deps: HookDeps = {}): string {
   const id = parseSessionId(raw);
   if (!id || !isValidSessionId(id)) return '';
   const entry = (deps.registry ?? registryEntry)(id);
-  if (!registryNames(entry)) return '';
-  if (entry.nameSource !== 'derived') {
+  if (entry?.kind !== 'interactive') return '';
+  // Count every prompt: Claude Code can add `nameSource` late, so counting only once it is set
+  // stalls the count and the ask never comes.
+  const prompts = (deps.bump ?? ((i: string) => bumpPromptCount(i)))(id);
+  // Only `user` is a human name (`/rename`, `--name`); `derived`, `auto` or none yet are not.
+  if (entry.nameSource === 'user') {
     const a = (deps.annotation ?? ((i: string) => readAnnotation(i)))(id);
     if (entry.name && a?.name !== entry.name) {
       (deps.setName ?? ((i: string, n: string) => { writeAnnotation(i, { name: n }); }))(id, entry.name);
     }
     return '';
   }
-  if ((deps.bump ?? ((i: string) => bumpPromptCount(i)))(id) < 2) return '';
+  if (prompts < 2) return '';
   const pick =
     'This session has no human name yet, so other sessions cannot @-address it. Pick ONE short' +
     ' kebab-case name from the subject plus a Jira key / PR number / role (e.g. RD-14189-linear-history,' +
