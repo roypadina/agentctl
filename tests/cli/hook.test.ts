@@ -77,6 +77,8 @@ describe('sessionStartContext', () => {
   it('leaves naming to the prompt hook when Claude Code tracks /rename', () => {
     const registry = (): RegistryEntry => ({ kind: 'interactive', nameSource: 'derived', name: 'agentctl-44' });
     expect(sessionStartContext(payload, { ...none, registry })).not.toContain('has no Agentctl name');
+    const early = (): RegistryEntry => ({ kind: 'interactive' });
+    expect(sessionStartContext(payload, { ...none, registry: early })).not.toContain('has no Agentctl name');
   });
 
   it('always ends with the tool list so the model knows the commands', () => {
@@ -165,6 +167,12 @@ describe('userPromptContext', () => {
     expect(outs[0]).toBe('');
     expect(outs.slice(1).every(o => o.includes('agentctl name "<name>"'))).toBe(true);
     expect(bumpPromptCount(ID, dir)).toBe(6);
+  });
+
+  it('treats a colliding chosen name as named: silent, and synced', () => {
+    const { out, renamed } = run({ registry: reg({ nameSource: 'collision', name: 'pr-412-review' }), bump: () => 5 });
+    expect(out).toBe('');
+    expect(renamed).toEqual([[ID, 'pr-412-review']]);
   });
 
   it('treats Claude Code\'s own auto title as no name: asks, and never copies it', () => {

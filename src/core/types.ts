@@ -109,7 +109,7 @@ export interface LiveSession {
 /** The naming fields of a Claude Code `sessions/<pid>.json` record (2.1.318+). */
 export interface RegistryEntry {
   name?: string;
-  /** `derived` until the user runs `/rename`, then `user`. */
+  /** `derived` / `auto` (Claude Code's own) until a name is chosen (`user`, `collision`, `peer`, `hook`); may be absent at first. */
   nameSource?: string;
   kind?: string;
   updatedAt?: number;

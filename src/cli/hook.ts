@@ -24,7 +24,7 @@ export interface HookDeps {
 
 /** Claude Code tracks a human `/rename` for this session, so the prompt hook owns naming. */
 function registryNames(e: RegistryEntry | null): e is RegistryEntry {
-  return e?.kind === 'interactive' && typeof e.nameSource === 'string';
+  return e?.kind === 'interactive';
 }
 
 /** The session's working directory, used to read its git branch for an issue key. */
@@ -128,8 +128,9 @@ export function userPromptContext(raw: string, deps: HookDeps = {}): string {
   // Count every prompt: Claude Code can add `nameSource` late, so counting only once it is set
   // stalls the count and the ask never comes.
   const prompts = (deps.bump ?? ((i: string) => bumpPromptCount(i)))(id);
-  // Only `user` is a human name (`/rename`, `--name`); `derived`, `auto` or none yet are not.
-  if (entry.nameSource === 'user') {
+  // A human name is any source but Claude Code's own: `derived` (from the folder), `auto` (its
+  // generated title) or none yet. `user` (/rename, --name), `collision`, `peer`, `hook` are chosen.
+  if (entry.nameSource && entry.nameSource !== 'derived' && entry.nameSource !== 'auto') {
     const a = (deps.annotation ?? ((i: string) => readAnnotation(i)))(id);
     if (entry.name && a?.name !== entry.name) {
       (deps.setName ?? ((i: string, n: string) => { writeAnnotation(i, { name: n }); }))(id, entry.name);
